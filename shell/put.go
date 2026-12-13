@@ -31,6 +31,7 @@ func putCmd(ctx *ShellCtxt) *ishell.Cmd {
 
 			force := flags.Bool("force", false, "Overwrite existing file (recreates document)")
 			contentOnly := flags.Bool("content-only", false, "Overwrite existing file (recreates document)")
+			pageList := flags.String("page-list", "", "with --content-only: a .content file to replace the document's page list with, in the same sync as the PDF")
 			coverpage := flags.String("coverpage", "", "Set coverpage (0 to disable, 1 to set first page as cover)")
 			currentpageStr := flags.String("currentpage", "", "Set current page (1-indexed)")
 			contrast := flags.String("contrast", "", "Set contrast filter (fullpage, off, adaptive)")
@@ -49,6 +50,17 @@ func putCmd(ctx *ShellCtxt) *ishell.Cmd {
 			if *force && *contentOnly {
 				c.Err(errors.New("--force and --content-only cannot be used together"))
 				return
+			}
+			if *pageList != "" {
+				if !*contentOnly {
+					c.Err(errors.New("--page-list can only be used with --content-only"))
+					return
+				}
+				// Files are matched by extension, so any other type would replace the wrong one.
+				if _, ext := util.DocPathToName(*pageList); ext != "content" {
+					c.Err(errors.New("--page-list must be a .content file"))
+					return
+				}
 			}
 
 			// Parse coverpage flag
@@ -150,6 +162,10 @@ func putCmd(ctx *ShellCtxt) *ishell.Cmd {
 
 				existingNode, err := ctx.api.Filetree().NodeByPath(docName, node)
 				if err != nil {
+					if *pageList != "" {
+						c.Err(fmt.Errorf("--page-list needs an existing document, and [%s] was not found", docName))
+						return
+					}
 					// Document doesn't exist, create new one
 					c.Printf("uploading: [%s]...", srcName)
 					dstDir := node.Id()
@@ -169,7 +185,11 @@ func putCmd(ctx *ShellCtxt) *ishell.Cmd {
 				}
 
 				c.Printf("replacing PDF content of [%s] with [%s]...", docName, srcName)
-				if err := ctx.api.ReplaceDocumentFile(existingNode.Document.ID, srcName, true); err != nil {
+				sources := []string{srcName}
+				if *pageList != "" {
+					sources = append(sources, *pageList)
+				}
+				if err := ctx.api.ReplaceDocumentFiles(existingNode.Document.ID, sources, true); err != nil {
 					c.Err(fmt.Errorf("failed to replace content: %v", err))
 					return
 				}

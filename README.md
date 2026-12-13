@@ -180,6 +180,7 @@ put book.pdf /books
 
 - `--force`: Completely replace an existing document (removes all annotations and metadata)
 - `--content-only`: Replace only the PDF content while preserving annotations and metadata
+- `--page-list=<file.content>`: With `--content-only`, also replace the document's `.content` file (its page list) in the same sync. Use it when the new PDF has a different number of pages. It overwrites the page list in the cloud, so sync the device and keep the document closed until the upload finishes
 - `--coverpage=<0|1>`: Set coverpage (0 to disable, 1 to set first page as cover)
 - `--currentpage=<N>`: Set the current page, 1-indexed (PDF only)
 - `--contrast=<fullpage|off|adaptive>`: Set the contrast filter (PDF and epub only)
@@ -196,6 +197,9 @@ put --force document.pdf
 # Replace PDF content but keep annotations
 put --content-only document.pdf
 
+# Replace the PDF and the page list together
+put --content-only --page-list=document.content document.pdf
+
 # Upload with coverpage set to first page
 put --coverpage=1 document.pdf
 
@@ -209,7 +213,7 @@ put --content-only document.pdf /target-directory
 put --force document.pdf /reports
 ```
 
-**Note**: `--force` and `--content-only` are mutually exclusive. The `--coverpage`, `--currentpage`, and `--contrast` flags can be combined with either. If the target document doesn't exist, all flags will create a new document.
+**Note**: `--force` and `--content-only` are mutually exclusive. The `--coverpage`, `--currentpage`, and `--contrast` flags can be combined with either. If the target document doesn't exist, all flags except `--page-list` will create a new document; `--page-list` fails.
 
 ## Recursively upload directories and files
 

@@ -414,42 +414,63 @@ func (ctx *ApiCtx) UploadDocument(parentId string, sourceDocPath string, notify 
 // identified by docId with the local file given by sourceDocPath. Metadata and annotations
 // remain untouched.
 func (ctx *ApiCtx) ReplaceDocumentFile(docId, sourceDocPath string, notify bool) error {
-	_, ext := util.DocPathToName(sourceDocPath)
+	return ctx.ReplaceDocumentFiles(docId, []string{sourceDocPath}, notify)
+}
+
+// ReplaceDocumentFiles replaces files of an existing document in one sync, each
+// matched to the document's file with the same extension. Replacing the PDF and
+// the .content together keeps the page list in step with the PDF, so a device
+// never sees one without the other.
+func (ctx *ApiCtx) ReplaceDocumentFiles(docId string, sourceDocPaths []string, notify bool) error {
 	return Sync(ctx.blobStorage, ctx.hashTree, func(t *HashTree) error {
 		doc, err := t.FindDoc(docId)
 		if err != nil {
 			return err
 		}
 
-		var fileEntry *Entry
-		for _, f := range doc.Files {
-			if strings.HasSuffix(f.DocumentID, "."+ext) {
-				fileEntry = f
-				break
+		// Entries change only once every upload has succeeded, so a failure
+		// leaves the local tree as it was.
+		type replacement struct {
+			entry *Entry
+			hash  string
+			size  int64
+		}
+		var replacements []replacement
+		for _, sourceDocPath := range sourceDocPaths {
+			_, ext := util.DocPathToName(sourceDocPath)
+			var fileEntry *Entry
+			for _, f := range doc.Files {
+				if strings.HasSuffix(f.DocumentID, "."+ext) {
+					fileEntry = f
+					break
+				}
 			}
-		}
-		if fileEntry == nil {
-			return fmt.Errorf("document does not contain .%s", ext)
-		}
+			if fileEntry == nil {
+				return fmt.Errorf("document does not contain .%s", ext)
+			}
 
-		hash, size, err := FileHashAndSize(sourceDocPath)
-		if err != nil {
-			return err
-		}
-		hashStr := hex.EncodeToString(hash)
+			hash, size, err := FileHashAndSize(sourceDocPath)
+			if err != nil {
+				return err
+			}
+			hashStr := hex.EncodeToString(hash)
 
-		r, err := os.Open(sourceDocPath)
-		if err != nil {
-			return err
-		}
-		defer r.Close()
+			r, err := os.Open(sourceDocPath)
+			if err != nil {
+				return err
+			}
+			err = ctx.blobStorage.UploadBlob(hashStr, fileEntry.DocumentID, r)
+			r.Close()
+			if err != nil {
+				return err
+			}
 
-		if err := ctx.blobStorage.UploadBlob(hashStr, fileEntry.DocumentID, r); err != nil {
-			return err
+			replacements = append(replacements, replacement{fileEntry, hashStr, size})
 		}
-
-		fileEntry.Hash = hashStr
-		fileEntry.Size = size
+		for _, r := range replacements {
+			r.entry.Hash = r.hash
+			r.entry.Size = r.size
+		}
 
 		if err := doc.Rehash(); err != nil {
 			return err
