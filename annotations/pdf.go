@@ -184,25 +184,7 @@ func (p *PdfGenerator) Generate() error {
 					if lineWidth < 0.1 {
 						lineWidth = 0.1
 					}
-					contentCreator.Add_w(lineWidth)
-
-					switch line.BrushColor {
-					case rm.Black:
-						contentCreator.Add_rg(1.0, 1.0, 1.0)
-					case rm.White:
-						contentCreator.Add_rg(0.0, 0.0, 0.0)
-					case rm.Grey:
-						contentCreator.Add_rg(0.8, 0.8, 0.8)
-					case rm.Blue:
-						contentCreator.Add_rg(0.0, 0.38, 0.8)
-					case rm.Red:
-						contentCreator.Add_rg(0.85, 0.03, 0.03)
-					}
-
-					//TODO: use bezier
-					draw.DrawPathWithCreator(path, contentCreator)
-
-					contentCreator.Add_S()
+					drawStroke(contentCreator, path, lineWidth, line.BrushColor)
 				}
 			}
 		}
@@ -310,6 +292,42 @@ func (p *PdfGenerator) addBackgroundPage(c *creator.Creator, pageNum int) (*pdf.
 		})
 	}
 	return page, nil
+}
+
+func drawStroke(cc *contentstream.ContentCreator, path draw.Path, width float64, color rm.BrushColor) {
+	cc.Add_w(width)
+	cc.Add_RG(strokeRGB(color))
+
+	//TODO: use bezier
+	draw.DrawPathWithCreator(path, cc)
+
+	cc.Add_S()
+}
+
+// strokePalette is RM_PALETTE from rmc
+// (https://github.com/ricklupton/rmc/blob/2bd483657d8f0fa945b60486de093580fb9aea62/src/rmc/exporters/writing_tools.py).
+// HighlightDynamic is absent because its colour is carried per line in color_rgba.
+var strokePalette = map[rm.BrushColor][3]uint8{
+	rm.Black:           {0, 0, 0},
+	rm.Grey:            {144, 144, 144},
+	rm.White:           {255, 255, 255},
+	rm.HighlightYellow: {251, 247, 25},
+	rm.HighlightGreen:  {0, 255, 0},
+	rm.HighlightPink:   {255, 192, 203},
+	rm.Blue:            {78, 105, 201},
+	rm.Red:             {179, 62, 57},
+	rm.GreyOverlap:     {125, 125, 125},
+	rm.Green2:          {161, 216, 125},
+	rm.Cyan:            {139, 208, 229},
+	rm.Magenta:         {183, 130, 205},
+	rm.Yellow2:         {247, 232, 81},
+}
+
+// strokeRGB resolves a pen colour to RGB components in [0,1], falling back to
+// black for codes outside the palette.
+func strokeRGB(c rm.BrushColor) (r, g, b float64) {
+	rgb := strokePalette[c]
+	return float64(rgb[0]) / 255, float64(rgb[1]) / 255, float64(rgb[2]) / 255
 }
 
 // highlightRGB resolves a v6 highlight color to RGB components in [0,1].
