@@ -428,8 +428,9 @@ func (ctx *ApiCtx) ReplaceDocumentFiles(docId string, sourceDocPaths []string, n
 			return err
 		}
 
-		// Entries change only once every upload has succeeded, so a failure
-		// leaves the local tree as it was.
+		// Entries change only once every source file has uploaded, so a missing or
+		// failed file leaves the local tree as it was. A later failure, in the
+		// document index or root upload, does not.
 		type replacement struct {
 			entry *Entry
 			hash  string
