@@ -282,6 +282,8 @@ func (t *HashTree) Mirror(r RemoteStorage, maxconcurrent int) error {
 	}
 
 	if rootHash == t.Hash {
+		// The generation can still differ, if a root write landed but its reply was lost.
+		t.Generation = gen
 		return nil
 	}
 	log.Info.Printf("remote root hash different")

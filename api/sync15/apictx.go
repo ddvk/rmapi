@@ -216,8 +216,8 @@ func Sync(b *BlobStorage, tree *HashTree, operation func(t *HashTree) error, not
 	for {
 		syncTry++
 		if syncTry > 10 {
-			log.Error.Println("Something is wrong")
-			break
+			// Returning the tree as saved would report a write that never reached the cloud.
+			return errors.New("sync failed: the remote tree kept changing")
 		}
 		log.Info.Println("Syncing...")
 		err := operation(tree)
