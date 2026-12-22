@@ -130,7 +130,7 @@ func (d *BlobDoc) IndexReaderWithSchema(schema string) (io.Reader, error) {
 // ReadMetadata the document metadata from remote blob
 func (d *BlobDoc) ReadMetadata(fileEntry *Entry, r RemoteStorage) error {
 	if strings.HasSuffix(fileEntry.DocumentID, ".metadata") {
-		log.Trace.Println("Reading metadata: " + d.DocumentID)
+		log.Trace.Println("Reading metadata: " + fileEntry.DocumentID)
 
 		metadata := archive.MetadataFile{}
 
@@ -152,7 +152,7 @@ func (d *BlobDoc) ReadMetadata(fileEntry *Entry, r RemoteStorage) error {
 	}
 
 	if strings.HasSuffix(fileEntry.DocumentID, ".content") {
-		log.Trace.Println("Reading content: " + d.DocumentID)
+		log.Trace.Println("Reading content: " + fileEntry.DocumentID)
 
 		contentData := archive.Content{}
 
@@ -184,7 +184,7 @@ func (d *BlobDoc) ReadMetadata(fileEntry *Entry, r RemoteStorage) error {
 		}
 
 		log.Trace.Printf("parsed content for %s: %d document tags, %d page tags",
-			d.DocumentID, len(contentData.DocumentTags), len(contentData.PageTags))
+			fileEntry.DocumentID, len(contentData.DocumentTags), len(contentData.PageTags))
 		d.Content = contentData
 	}
 
@@ -221,7 +221,6 @@ func (d *BlobDoc) LineWithSchema(schema string) string {
 
 // Mirror updates the document to be the same as the remote
 func (d *BlobDoc) Mirror(e *Entry, r RemoteStorage) error {
-	d.Entry = *e
 	entryIndex, err := r.GetReader(e.Hash, addExt(e.DocumentID, archive.DocSchemaExt))
 	if err != nil {
 		return err
@@ -267,6 +266,9 @@ func (d *BlobDoc) Mirror(e *Entry, r RemoteStorage) error {
 	}
 	sort.Slice(head, func(i, j int) bool { return head[i].DocumentID < head[j].DocumentID })
 	d.Files = head
+	// Last, because HashTree.Mirror skips a document whose hash matches the
+	// remote: a failure above must leave the old hash so the next one retries.
+	d.Entry = *e
 	return nil
 
 }
