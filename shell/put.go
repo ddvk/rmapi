@@ -32,6 +32,7 @@ func putCmd(ctx *ShellCtxt) *ishell.Cmd {
 			force := flags.Bool("force", false, "Overwrite existing file (recreates document)")
 			contentOnly := flags.Bool("content-only", false, "Overwrite existing file (recreates document)")
 			pageList := flags.String("page-list", "", "with --content-only: a .content file to replace the document's page list with, in the same sync as the PDF")
+			pageListBase := flags.String("page-list-base", "", "with --page-list: the .content file the new one was made from; fails if the document's page list has changed since")
 			coverpage := flags.String("coverpage", "", "Set coverpage (0 to disable, 1 to set first page as cover)")
 			currentpageStr := flags.String("currentpage", "", "Set current page (1-indexed)")
 			contrast := flags.String("contrast", "", "Set contrast filter (fullpage, off, adaptive)")
@@ -49,6 +50,10 @@ func putCmd(ctx *ShellCtxt) *ishell.Cmd {
 			// Validate flags are mutually exclusive
 			if *force && *contentOnly {
 				c.Err(errors.New("--force and --content-only cannot be used together"))
+				return
+			}
+			if *pageListBase != "" && *pageList == "" {
+				c.Err(errors.New("--page-list-base can only be used with --page-list"))
 				return
 			}
 			if *pageList != "" {
@@ -187,9 +192,10 @@ func putCmd(ctx *ShellCtxt) *ishell.Cmd {
 				c.Printf("replacing PDF content of [%s] with [%s]...", docName, srcName)
 				sources := []string{srcName}
 				if *pageList != "" {
-					sources = append(sources, *pageList)
+					// First, so a changed page list fails before the PDF uploads.
+					sources = []string{*pageList, srcName}
 				}
-				if err := ctx.api.ReplaceDocumentFiles(existingNode.Document.ID, sources, true); err != nil {
+				if err := ctx.api.ReplaceDocumentFiles(existingNode.Document.ID, sources, *pageListBase, true); err != nil {
 					c.Err(fmt.Errorf("failed to replace content: %v", err))
 					return
 				}

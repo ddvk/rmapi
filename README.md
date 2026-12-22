@@ -181,6 +181,7 @@ put book.pdf /books
 - `--force`: Completely replace an existing document (removes all annotations and metadata)
 - `--content-only`: Replace only the PDF content while preserving annotations and metadata
 - `--page-list=<file.content>`: With `--content-only`, also replace the document's `.content` file (its page list) in the same sync. Use it when the new PDF has a different number of pages. It overwrites the page list in the cloud, so sync the device and keep the document closed until the upload finishes
+- `--page-list-base=<file.content>`: With `--page-list`, the `.content` file the new one was made from, as downloaded with `get`. The upload fails if the document's page list in the cloud has changed since. It can't see changes the device has not synced yet
 - `--coverpage=<0|1>`: Set coverpage (0 to disable, 1 to set first page as cover)
 - `--currentpage=<N>`: Set the current page, 1-indexed (PDF only)
 - `--contrast=<fullpage|off|adaptive>`: Set the contrast filter (PDF and epub only)
@@ -199,6 +200,9 @@ put --content-only document.pdf
 
 # Replace the PDF and the page list together
 put --content-only --page-list=document.content document.pdf
+
+# The same, but fail if the page list changed since it was downloaded
+put --content-only --page-list=document.content --page-list-base=original.content document.pdf
 
 # Upload with coverpage set to first page
 put --coverpage=1 document.pdf
