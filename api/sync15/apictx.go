@@ -3,6 +3,7 @@ package sync15
 import (
 	"archive/zip"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -210,8 +211,27 @@ func (ctx *ApiCtx) CreateDir(parentId, name string, notify bool) (*model.Documen
 	return doc.ToDocument(), nil
 }
 
-// Sync applies changes to the local tree and syncs with the remote storage
+// Sync applies changes to the local tree and syncs with the remote storage.
+// If that fails, the tree is put back as it was: operations change it before
+// their uploads finish, and the next Sync would otherwise publish a root that
+// refers to files the cloud never received.
 func Sync(b *BlobStorage, tree *HashTree, operation func(t *HashTree) error, notify bool) error {
+	before, err := json.Marshal(tree)
+	if err != nil {
+		return err
+	}
+	if err := syncRemote(b, tree, operation, notify); err != nil {
+		restored := HashTree{}
+		if restoreErr := json.Unmarshal(before, &restored); restoreErr != nil {
+			return fmt.Errorf("%w (and cannot restore the local tree: %v)", err, restoreErr)
+		}
+		*tree = restored
+		return err
+	}
+	return saveTree(tree)
+}
+
+func syncRemote(b *BlobStorage, tree *HashTree, operation func(t *HashTree) error, notify bool) error {
 	syncTry := 0
 	for {
 		syncTry++
@@ -258,7 +278,7 @@ func Sync(b *BlobStorage, tree *HashTree, operation func(t *HashTree) error, not
 		}
 		log.Warning.Println("remote tree has changed, refresh the file tree")
 	}
-	return saveTree(tree)
+	return nil
 }
 
 // DeleteEntry removes an entry: either an empty directory or a file
