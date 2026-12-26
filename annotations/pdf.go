@@ -214,16 +214,10 @@ func (p *PdfGenerator) Generate() error {
 				if isV6Pdf {
 					hlXOff = c.Width() / 2
 				}
-				x1 := rect.X*scale + hlXOff
-				y1 := c.Height() - rect.Y*scale
-				x2 := (rect.X+rect.W)*scale + hlXOff
-				y2 := c.Height() - (rect.Y+rect.H)*scale
-
-				lineDef := annotator.LineAnnotationDef{X1: x1, Y1: y2, X2: x2, Y2: y1}
+				lineDef := highlightRectLine(rect, scale, hlXOff, c.Height())
 				r, g, b := highlightRGB(hl.Color, hl.ColorRGBA)
 				lineDef.LineColor = pdf.NewPdfColorDeviceRGB(r, g, b)
 				lineDef.Opacity = 0.3
-				lineDef.LineWidth = math.Abs(y1 - y2)
 				ann, err := annotator.CreateLineAnnotation(lineDef)
 				if err != nil {
 					continue
@@ -334,4 +328,15 @@ func highlightRGB(c rm.BrushColor, rgba *[4]uint8) (r, g, b float64) {
 		return 0.7, 0.7, 0.7
 	}
 	return 1.0, 0.93, 0.0
+}
+
+func highlightRectLine(rect rm.HighlightRect, scale, xOff, pageHeight float64) annotator.LineAnnotationDef {
+	x1 := rect.X*scale + xOff
+	y1 := pageHeight - rect.Y*scale
+	x2 := (rect.X+rect.W)*scale + xOff
+	y2 := pageHeight - (rect.Y+rect.H)*scale
+
+	// unipdf draws a line annotation's width above the line rather than
+	// centred on it, so a level line along the lower edge covers the rect.
+	return annotator.LineAnnotationDef{X1: x1, Y1: y2, X2: x2, Y2: y2, LineWidth: math.Abs(y1 - y2)}
 }
