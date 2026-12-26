@@ -313,10 +313,12 @@ func (p *PdfGenerator) addBackgroundPage(c *creator.Creator, pageNum int) (*pdf.
 }
 
 // highlightRGB resolves a v6 highlight color to RGB components in [0,1].
-// rgba (when non-nil) overrides the enum and carries an explicit color from
-// firmware 3.6+. Falls back to yellow for unknown codes.
+// For HighlightDynamic, rgba (when non-nil) carries the explicit color from
+// firmware 3.6+. Other codes ignore rgba: a HighlightGreen highlight has been
+// seen carrying opaque black (0xFF000000) there. Falls back to yellow for
+// unknown codes.
 func highlightRGB(c rm.BrushColor, rgba *[4]uint8) (r, g, b float64) {
-	if rgba != nil {
+	if c == rm.HighlightDynamic && rgba != nil {
 		return float64(rgba[0]) / 255, float64(rgba[1]) / 255, float64(rgba[2]) / 255
 	}
 	switch c {
