@@ -276,6 +276,23 @@ Use `rm directory_or_file` to remove. If it's directory, it needs to be empty in
 
 You can remove multiple entries at the same time.
 
+### Remove flags
+
+- `-r`, `--recursive`: Remove directories even if they are not empty.
+- `--id`: Interpret the arguments as document or directory IDs instead of paths. IDs must match exactly; patterns are not supported. If any ID doesn't exist, nothing is removed. This is useful when several entries in a directory share a name, because removing by path removes all of them.
+
+Flags go before the paths or IDs.
+
+Examples:
+
+```bash
+# Remove by path
+rm /Books/MyBook
+
+# Remove by ID (`rmapi -json ls /Books` shows the ID of each entry)
+rm --id abc123-def456-789
+```
+
 ## Move/rename a directory or a file
 
 Use `mv source destination` to move or rename a file or directory.

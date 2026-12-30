@@ -110,6 +110,7 @@ func (ctx *FileTreeCtx) DeleteNode(node *model.Node) {
 	}
 
 	delete(node.Parent.Children, node.Id())
+	delete(ctx.idToNode, node.Id())
 }
 
 func (ctx *FileTreeCtx) MoveNode(src, dst *model.Node) {
