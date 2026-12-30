@@ -198,3 +198,16 @@ func TestNodeToPath(t *testing.T) {
 	path, _ = ctx.NodeToPath(ctx.root.Children["9"])
 	assert.Equal(t, "/file5", path)
 }
+
+func TestDeleteNodeRemovesId(t *testing.T) {
+	ctx := CreateFileTreeCtx()
+
+	ctx.AddDocument(createFile("1", "", "file"))
+	ctx.AddDocument(createFile("2", "", "file"))
+
+	ctx.DeleteNode(ctx.NodeById("1"))
+
+	assert.Nil(t, ctx.NodeById("1"))
+	assert.NotContains(t, ctx.root.Children, "1")
+	assert.Equal(t, "file", ctx.NodeById("2").Name())
+}
